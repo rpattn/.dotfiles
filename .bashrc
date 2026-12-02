@@ -136,3 +136,44 @@ elif [[ $(tput colors 2>/dev/null) -ge 8 ]]; then
 else
     PS1='\u@\h:\w\$ '
 fi
+
+
+# Yazi: cd into the directory you were in when quitting
+y() {
+    local tmp="$(mktemp -t yazi-cwd.XXXXXX)" cwd
+    yazi "$@" --cwd-file="$tmp"
+    if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
+        builtin cd -- "$cwd"
+    fi
+    rm -f -- "$tmp"
+}
+
+# ---------------------------------------------------------------------------
+# fzf / ripgrep / fd / zoxide
+# ---------------------------------------------------------------------------
+
+if command -v fzf >/dev/null 2>&1; then
+    # Key bindings: Ctrl+R history, Ctrl+T files, Alt+C cd
+    if fzf --bash >/dev/null 2>&1; then
+        eval "$(fzf --bash)"
+    else
+        for f in /usr/share/fzf/shell/key-bindings.bash \
+                 /usr/share/doc/fzf/examples/key-bindings.bash; do
+            [[ -r "$f" ]] && source "$f" && break
+        done
+    fi
+
+    # Use fd for speed; include hidden files, skip .git
+    if command -v fd >/dev/null 2>&1; then
+        export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
+        export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+        export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
+    fi
+
+    export FZF_DEFAULT_OPTS='--height 40% --layout=reverse --border --info=inline'
+    command -v bat >/dev/null 2>&1 && \
+        export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:200 {}'"
+fi
+
+# Smarter cd: `z proj` jumps to your most-used matching dir
+command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init bash)"
